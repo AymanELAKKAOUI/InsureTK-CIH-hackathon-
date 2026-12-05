@@ -4,6 +4,7 @@ import { api } from "./api";
 import Counter from "./views/Counter";
 import PatientPhone from "./views/PatientPhone";
 import Ops from "./views/Ops";
+import Insurer from "./views/Insurer";
 import DemoControl from "./views/DemoControl";
 import { Sandbox } from "./components/ui";
 
@@ -11,6 +12,7 @@ const TABS = [
   { id: "counter", label: "Pharmacy counter" },
   { id: "patient", label: "Patient phone" },
   { id: "ops", label: "Ops · CIH view" },
+  { id: "insurer", label: "Insurer · CNSS" },
   { id: "demo", label: "Demo control" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -52,6 +54,7 @@ export default function App() {
         {tab === "counter" && <Counter />}
         {tab === "patient" && <PatientPhone />}
         {tab === "ops" && <Ops />}
+        {tab === "insurer" && <Insurer />}
         {tab === "demo" && <DemoControl onGo={go} />}
       </main>
       <footer className="mx-auto max-w-[1400px] px-6 pb-8 text-xs text-slate-500">

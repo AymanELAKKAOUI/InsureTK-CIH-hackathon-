@@ -76,6 +76,8 @@ class Sale(SQLModel, table=True):
     total: Decimal = money_field()
     patient_share: Decimal = money_field()
     drug_class: str
+    docs_complete: bool = True
+    prescription_days: int = 2  # age of the prescription at sale time (sent to the insurer as a date)
     status: str = "QUOTED"  # QUOTED | PAID | REVIEW | CANCELLED
     qr_token: Optional[str] = None
     patient_payment_ref: Optional[str] = None  # wallet referenceId of the patient's share
@@ -101,6 +103,7 @@ class Advance(SQLModel, table=True):
     status: str = "QUOTED"  # QUOTED|DISBURSED|CLAIM_SUBMITTED|REPAID|IN_INSTALMENTS|DEFAULTED|REVIEW
     cnss_claim_number: Optional[str] = None
     claim_decision: Optional[str] = None
+    claim_reason: Optional[str] = None  # insurer reason code (e.g. DROITS_FERMES), no medical detail
     refund_amount: Optional[Decimal] = Field(default=None, sa_type=DecimalStr)
     disbursement_ref: Optional[str] = None  # wallet MerchantCashIn transactionReference
     repaid_principal: Decimal = money_field()

@@ -7,7 +7,7 @@ type State = { prefer: string | null; clockOffsetDays: number; now: string; baas
   wallets: { contractId: string; kind: string; label: string; phone: string; balance: string }[] };
 type Audit = { id: number; at: string; actor: string; action: string; ref: string; detail: Record<string, unknown> }[];
 
-export default function DemoControl({ onGo }: { onGo: (t: "counter" | "patient" | "ops" | "demo") => void }) {
+export default function DemoControl({ onGo }: { onGo: (t: "counter" | "patient" | "ops" | "insurer" | "demo") => void }) {
   const qc = useQueryClient();
   const state = useQuery({ queryKey: ["demo-state"], queryFn: () => api.get<State>("/demo/state"), refetchInterval: 1500 });
   const audit = useQuery({ queryKey: ["audit"], queryFn: () => api.get<Audit>("/demo/audit?limit=40"), refetchInterval: 1500 });
@@ -46,6 +46,7 @@ export default function DemoControl({ onGo }: { onGo: (t: "counter" | "patient" 
         </Card>
 
         <Card title="3 · Mock CNSS decides the latest claim" right={<Sandbox label="Mock insurer" />}>
+          <p className="mb-3 text-sm text-slate-600">Shortcut: decide and pay at once. For the realistic flow, open the <button className="font-semibold text-brand-700" onClick={() => onGo("insurer")}>Insurer · CNSS</button> tab: review the claim file, then run the payment batch.</p>
           <div className="flex flex-wrap gap-3">
             <Btn size="lg" onClick={() => act("CNSS accepts", () => decide("ACCEPT"))} disabled={run.isPending}>Accept (refund 560)</Btn>
             <Btn size="lg" tone="amber" onClick={() => act("CNSS partial", () => decide("PARTIAL", "400"))} disabled={run.isPending}>Partial (refund 400)</Btn>

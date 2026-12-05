@@ -26,7 +26,7 @@ def advance_view(session: Session, adv: Advance, sale: Sale | None = None) -> di
         "expectedRefund": str(adv.expected_refund),
         "modelExpectedRefund": None if adv.model_expected_refund is None else str(adv.model_expected_refund),
         "expectedLoss": str(pricing.expected_loss(adv.p_accept, adv.principal)),
-        "claimNumber": adv.cnss_claim_number, "claimDecision": adv.claim_decision,
+        "claimNumber": adv.cnss_claim_number, "claimDecision": adv.claim_decision, "claimReason": adv.claim_reason,
         "refundAmount": None if adv.refund_amount is None else str(adv.refund_amount),
         "repaidPrincipal": str(adv.repaid_principal), "repaidFee": str(adv.repaid_fee), "owed": str(owed),
         "total": str(sale.total), "patientShare": str(sale.patient_share), "drugClass": sale.drug_class,

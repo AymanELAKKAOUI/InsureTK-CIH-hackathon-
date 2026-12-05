@@ -74,7 +74,8 @@ def quote(session: Session, pharmacy_id: int, patient_phone: str, total: Decimal
         reason = f"Credit line {line.status}: no advance"
 
     sale = Sale(pharmacy_id=pharmacy.id, patient_id=patient.id, total=q.total, patient_share=q.patient_share,
-                drug_class=drug_class, status="REVIEW" if q.decision == "REVIEW" else "QUOTED", created_at=now)
+                drug_class=drug_class, docs_complete=docs_complete, prescription_days=days_since_prescription,
+                status="REVIEW" if q.decision == "REVIEW" else "QUOTED", created_at=now)
     session.add(sale)
     session.commit()
     session.refresh(sale)
@@ -141,8 +142,10 @@ def confirm(session: Session, sale_id: int) -> dict:
         timeline.append({"step": "CIH_DISBURSED_ADVANCE", "amount": str(adv.principal), "ref": disb})
         db.audit(session, "CIH", "ADVANCE_DISBURSED", f"advance:{adv.id}", amount=str(adv.principal), wallet_ref=disb)
 
+        prescribed = (sale.created_at - timedelta(days=sale.prescription_days)).date().isoformat()
         claim = deps.cnss().submit_claim(f"ITK-{sale.id:06d}", patient.baas_subject_id, sale.drug_class, sale.total,
-                                         patient.wallet_contract_id, patient.phone)
+                                         patient.wallet_contract_id, patient.phone, prescribed, sale.docs_complete,
+                                         f"PHA-{pharmacy.id:06d}", pharmacy.name)
         adv.cnss_claim_number, adv.status = claim["claimNumber"], "CLAIM_SUBMITTED"
         timeline.append({"step": "CLAIM_SUBMITTED", "ref": claim["claimNumber"]})
         db.audit(session, "insuretk", "CLAIM_SUBMITTED", f"advance:{adv.id}", claim_number=claim["claimNumber"])

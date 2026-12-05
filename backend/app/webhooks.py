@@ -106,12 +106,13 @@ class CnssCallback(BaseModel):
     decision: str
     refundAmount: str = "0"
     walletReference: str | None = None
+    reasonCode: str | None = None
 
 
 def _process_cnss(cb: CnssCallback) -> None:
     with Session(engine) as session:
         res = repayments.handle_claim_decision(session, cb.claimNumber, cb.decision, Decimal(cb.refundAmount),
-                                               cb.walletReference)
+                                               cb.walletReference, cb.reasonCode)
         log.info("cnss decision processed: %s", res)
 
 

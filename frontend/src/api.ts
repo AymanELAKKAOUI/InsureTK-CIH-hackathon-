@@ -30,7 +30,7 @@ export type Advance = {
   id: number; saleId: number; lender: string; status: string; decision: string;
   principal: string; fee: string; annualRate: string | null; expectedDays: number;
   pAccept: number; anomaly: boolean; reasons: string[]; expectedRefund: string; modelExpectedRefund: string | null;
-  expectedLoss: string; claimNumber: string | null; claimDecision: string | null; refundAmount: string | null;
+  expectedLoss: string; claimNumber: string | null; claimDecision: string | null; claimReason: string | null; refundAmount: string | null;
   repaidPrincipal: string; repaidFee: string; owed: string; total: string; patientShare: string; drugClass: string;
   saleStatus: string; patient: { id: number; firstName: string; phone: string };
   pharmacy: { id: number; name: string };

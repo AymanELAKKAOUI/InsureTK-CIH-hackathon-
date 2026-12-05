@@ -23,6 +23,15 @@ def _sqlite_pragmas(dbapi_conn, _):
 
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
+    # Demo database: if an older schema is on disk, rebuild it (no migrations in the MVP).
+    from sqlalchemy import inspect
+
+    insp = inspect(engine)
+    for table in SQLModel.metadata.sorted_tables:
+        cols = {c["name"] for c in insp.get_columns(table.name)}
+        if not {c.name for c in table.columns} <= cols:
+            reset_db()
+            return
 
 
 def reset_db() -> None:

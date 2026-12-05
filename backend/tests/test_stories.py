@@ -113,3 +113,33 @@ def test_data_deletion(api):
     r = api.delete(f"/patients/{pid}/data")
     assert r.status_code == 200 and r.json()["status"] == "ACCEPTED"
     assert all(p["phone"] != SALMA for p in api.get("/patients").json())
+
+
+def test_insurer_backoffice_review_then_payment_run(api, stack):
+    """Realistic insurer flow: agent opens and approves the claim, nothing moves until the payment run."""
+    import httpx
+
+    q, c = _quote_and_confirm(api)
+    n = c["claimNumber"]
+    with httpx.Client(base_url=stack["cnss"], timeout=30) as ins:
+        claim = ins.post(f"/backoffice/claims/{n}/open").json()
+        assert claim["status"] == "IN_REVIEW" and claim["pharmacyRef"] == "PHA-000001"
+        assert claim["suggestion"]["refundAmount"] == "560.00"
+        assert "advance" not in str(claim).lower()  # the insurer never sees CIH's advance
+        ins.post(f"/backoffice/claims/{n}/review", json={"decision": "ACCEPT"}).raise_for_status()
+        assert _advance(api, q["advanceId"])["status"] == "CLAIM_SUBMITTED"  # approved, not yet paid
+        run = ins.post("/backoffice/payment-runs").json()
+        assert run["count"] == 1 and run["total"] == "560.00"
+    adv = wait_for(lambda: (a := _advance(api, q["advanceId"]))["status"] == "REPAID" and a)
+    assert D(adv["repaidPrincipal"]) + D(adv["repaidFee"]) == D("505.86")
+
+
+def test_insurer_rejection_reason_reaches_ledger(api, stack):
+    import httpx
+
+    q, c = _quote_and_confirm(api)
+    with httpx.Client(base_url=stack["cnss"], timeout=30) as ins:
+        ins.post(f"/backoffice/claims/{c['claimNumber']}/review",
+                 json={"decision": "REJECT", "reasonCode": "PIECES_MANQUANTES"}).raise_for_status()
+    adv = wait_for(lambda: (a := _advance(api, q["advanceId"]))["status"] == "IN_INSTALMENTS" and a)
+    assert adv["claimReason"] == "PIECES_MANQUANTES"

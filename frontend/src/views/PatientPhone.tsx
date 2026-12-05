@@ -100,7 +100,7 @@ export default function PatientPhone() {
                 {a.status === "CLAIM_SUBMITTED" && <div className="mt-1 text-xs text-slate-500">Waiting for your AMO refund (claim {a.claimNumber})</div>}
                 {a.instalments.length > 0 && (
                   <div className="mt-2 space-y-1">
-                    <div className="text-xs text-slate-500">Your claim was not refunded. No penalty: {a.instalments.length} monthly payments.</div>
+                    <div className="text-xs text-slate-500">{a.claimReason ? `Insurer reason: ${a.claimReason.replace(/_/g, " ").toLowerCase()}. ` : ""}Your claim was not fully refunded. No penalty: {a.instalments.length} monthly payments.</div>
                     {a.instalments.map((i) => (
                       <div key={i.seq} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-sm">
                         <span>Month {i.seq} · {new Date(i.dueAt).toLocaleDateString("fr-MA")}</span>

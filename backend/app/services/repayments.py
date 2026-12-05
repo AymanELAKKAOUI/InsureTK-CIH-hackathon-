@@ -69,7 +69,7 @@ def create_instalment_plan(session: Session, adv: Advance) -> list[Instalment]:
 
 
 def handle_claim_decision(session: Session, claim_number: str, decision: str, refund_amount: Decimal,
-                          wallet_ref: str | None = None) -> dict:
+                          wallet_ref: str | None = None, reason_code: str | None = None) -> dict:
     """Called on the CNSS callback. Idempotent: a decision is applied once."""
     adv = session.exec(select(Advance).where(Advance.cnss_claim_number == claim_number)).first()
     if not adv:
@@ -78,9 +78,10 @@ def handle_claim_decision(session: Session, claim_number: str, decision: str, re
         return {"ignored": "decision already applied", "advanceId": adv.id}
     decision = decision.upper()
     adv.claim_decision = decision
+    adv.claim_reason = reason_code
     adv.refund_amount = pricing.money(refund_amount)
     db.audit(session, "CNSS", "CLAIM_DECIDED", f"advance:{adv.id}", decision=decision,
-             refund=str(refund_amount), wallet_ref=wallet_ref)
+             refund=str(refund_amount), wallet_ref=wallet_ref, reason=reason_code)
 
     principal_due, fee_due = _owed(adv)
     w = pricing.repayment_waterfall(refund_amount, principal_due, fee_due)

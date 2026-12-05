@@ -60,6 +60,7 @@ export default function Ops() {
                   <td className="text-right tabular-nums">{mad(a.expectedLoss)}</td>
                   <td className="text-right tabular-nums font-semibold">{mad(a.owed)}</td>
                   <td className="text-right"><Badge status={a.status} />
+                    {a.claimDecision && <div className="mt-1 text-[11px] text-slate-500">CNSS {a.claimDecision}{a.claimReason ? ` · ${a.claimReason}` : ""}</div>}
                     {a.instalments.length > 0 && <div className="mt-1 text-[11px] text-slate-500">{a.instalments.filter((i) => i.status === "PAID").length}/{a.instalments.length} paid</div>}
                   </td>
                 </tr>

@@ -28,16 +28,23 @@ class CnssClient:
         return self._call("POST", "/coverage/check", {"patientRef": patient_ref})
 
     def submit_claim(self, claim_id: str, patient_ref: str, drug_class: str, price: Decimal,
-                     payout_contract_id: str, payout_phone: str) -> dict:
+                     payout_contract_id: str, payout_phone: str, prescription_date: str | None = None,
+                     docs_complete: bool = True, pharmacy_ref: str | None = None,
+                     pharmacy_name: str | None = None) -> dict:
+        # Only what an insurer needs: member, drug class, price, prescription. Nothing about the CIH advance.
         return self._call("POST", "/claims", {
             "claimId": claim_id, "patientRef": patient_ref,
-            "items": [{"drugClass": drug_class, "price": f"{price:.2f}"}],
+            "items": [{"drugClass": drug_class, "price": f"{price:.2f}", "quantity": 1}],
+            "prescriptionDate": prescription_date, "docsComplete": docs_complete,
+            "pharmacyRef": pharmacy_ref, "pharmacyName": pharmacy_name,
             "payoutContractId": payout_contract_id, "payoutPhone": payout_phone,
         })
 
-    def decide(self, claim_number: str, decision: str, refund_amount: Decimal | None) -> dict:
+    def decide(self, claim_number: str, decision: str, refund_amount: Decimal | None,
+               reason_code: str | None = None) -> dict:
         return self._call("POST", f"/demo/claims/{claim_number}/decide", {
-            "decision": decision, "refundAmount": None if refund_amount is None else f"{refund_amount:.2f}"})
+            "decision": decision, "refundAmount": None if refund_amount is None else f"{refund_amount:.2f}",
+            "reasonCode": reason_code})
 
     def set_coverage(self, patient_ref: str, active: bool) -> dict:
         r = self.http.post(f"{self.base}/demo/patients/{patient_ref}/coverage", params={"active": active})

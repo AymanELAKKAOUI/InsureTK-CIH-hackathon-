@@ -98,6 +98,7 @@ class DecideIn(BaseModel):
     decision: str  # ACCEPT | PARTIAL | REJECT
     advanceId: int | None = None
     refundAmount: str | None = None
+    reasonCode: str | None = None
 
 
 @router.post("/cnss/decide")
@@ -116,7 +117,7 @@ def cnss_decide(body: DecideIn, session: Session = Depends(get_session)):
         amount = (adv.expected_refund * Decimal("0.5")).quantize(Decimal("0.01"))
     else:
         amount = Decimal("0")
-    res = deps.cnss().decide(adv.cnss_claim_number, decision, amount)
+    res = deps.cnss().decide(adv.cnss_claim_number, decision, amount, body.reasonCode)
     return {"advanceId": adv.id, "cnss": res}
 
 

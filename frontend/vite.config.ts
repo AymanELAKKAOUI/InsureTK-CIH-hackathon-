@@ -9,6 +9,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": { target: "http://127.0.0.1:8000", changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
+      // Insurer portal talks straight to the mock insurer (its own system, separate from InsureTK/CIH).
+      "/insurer": { target: "http://127.0.0.1:4030", changeOrigin: true, rewrite: (p) => p.replace(/^\/insurer/, "") },
     },
   },
 });

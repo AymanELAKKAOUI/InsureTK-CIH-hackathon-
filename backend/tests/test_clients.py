@@ -68,6 +68,8 @@ def test_cnss_mock_smoke():
     assert http.post("/coverage/check", json={"patientRef": "pat_1"}).json() == {"active": True, "regime": "AMO"}
     r = http.post("/claims", json={"claimId": "c1", "patientRef": "pat_1", "items": [{"drugClass": "X", "price": "1"}]})
     assert r.json()["status"] == "RECEIVED"
+    c = http.get(f"/claims/{r.json()['claimNumber']}").json()
+    assert c["status"] == "RECEIVED" and c["suggestion"]["reasonCode"] == "NON_REMBOURSABLE"
 
 
 def test_baas_offline_fallback(monkeypatch):

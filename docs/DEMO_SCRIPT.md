@@ -16,6 +16,13 @@ then **Demo control → Reset & seed demo**. Use a 1400 px wide window or wider 
 
 Alternative for step 1-2: **Demo control → A · Happy path** runs the sale in one click.
 
+**Realistic insurer version of step 3** (shows the jury that the insurer is a separate system):
+open the **Insurer · CNSS** tab. Say: "This is the insurer's own portal. It sees the claim, not CIH's credit."
+Click the claim: the automatic checks are all green and the tariff gives 560 MAD (70% of 800). Click **Approve**.
+Nothing moves until the insurer pays: click **Run payment batch (1)**. The refund lands in Salma's wallet and the
+advance turns `REPAID` in **Ops**. To show a rejection with a reason, click **Reject** with reason
+*PIECES_MANQUANTES* instead: **Ops** and **Patient phone** show the reason, and the 3-instalment plan starts.
+
 ## Story B · rejected claim (must work)
 
 1. **Demo control → Reset & seed demo**, then **B · Rejected claim** (sale + CNSS rejects).
@@ -35,6 +42,9 @@ Alternative for step 1-2: **Demo control → A · Happy path** runs the sale in 
 2. **Pharmacy counter** right column: *Invoice advances* shows 12,000 MAD → 9,600 MAD advanced, fee 144 MAD (BaaS e-invoice + financing).
 
 ## Extras for questions
+
+- **Closed AMO rights**: Insurer tab → Member registry → **Close rights** for a member. Their next quote gets no
+  advance, because the coverage check fails.
 
 - **Fire sample webhook (signed now)**: the backend verifies the HMAC, stores the event, answers in milliseconds. Fire it twice: the second is a duplicate.
 - **Replay documented vector**: rejected with 401 because its timestamp is outside the 5-minute window (set `WEBHOOK_TOLERANCE_SECONDS=0` to accept it; the unit test checks the documented signature).

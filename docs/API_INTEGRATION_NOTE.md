@@ -60,9 +60,28 @@ re-run the demo with Prism once the file is in `docs/cih/`.
 
 ### Mock CNSS insurer (ours, port 4030, `mocks/cnss`)
 
-There is no public CNSS API. `POST /coverage/check`, `POST /claims`, and the demo control
-`POST /demo/claims/{n}/decide` (ACCEPT / PARTIAL / REJECT), which credits the patient's wallet through Cash IN V2
-and calls our `POST /webhooks/cnss`. Refund amounts are synthetic tariffs, not real AMO tariffs.
+There is no public CNSS API, so this mock plays a realistic insurer back-office. It has its own
+**Insurer · CNSS** tab in the UI, separate from the CIH Ops view. The insurer sees only the claim: member
+immatriculation, pharmacy, drug class, price and prescription date. It **never sees CIH's advance, fee or credit
+line**, and the payout wallet is masked.
+
+| Call | Path | Who calls it |
+|---|---|---|
+| Coverage check | `POST /coverage/check` | InsureTK at quote time |
+| Claim intake (télétransmission) | `POST /claims` (items, `prescriptionDate`, `docsComplete`, `pharmacyRef`) | InsureTK after disbursement |
+| Claims queue / file | `GET /backoffice/claims?status=`, `POST /backoffice/claims/{n}/open` | insurer agent |
+| Decision with reason code | `POST /backoffice/claims/{n}/review` (`ACCEPT` / `PARTIAL` / `REJECT`, `reasonCode`, `comment`) | insurer agent |
+| Refund payment batch | `POST /backoffice/payment-runs`: Cash IN V2 to each approved claim's wallet, then calls our `POST /webhooks/cnss` | insurer |
+| Member rights | `GET /backoffice/members`, `POST /backoffice/members/{ref}/status` | insurer |
+| Stats, reasons | `GET /backoffice/stats`, `GET /backoffice/reasons` | insurer portal |
+| Demo shortcut | `POST /demo/claims/{n}/decide`: review and pay at once | Demo control |
+
+Automatic checks run on each claim: rights open, documents complete, prescription under 90 days, reimbursable
+class, no duplicate in 2 days. They produce a suggested decision; the agent decides. Approving at an amount other
+than the tariff becomes `PARTIAL` (reason `BASE_PLAFONNEE`). A rejection is sent to InsureTK at once. An approval
+is paid at the next payment run. The reason code is stored on our advance (`claim_reason`); it is an
+administrative code, never medical detail. Tariff rates and rules are synthetic sandbox values, not real AMO
+tariffs.
 
 ## Future (needs CIH production access or partners)
 
