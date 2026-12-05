@@ -18,7 +18,10 @@ def http(monkeypatch):
     return client
 
 
-def _claim(http, ref="pat_1", price="800.00", drug="CARDIO_CHRONIC", docs=True, days=2):
+SALMA, YOUSSEF, KARIM, NADIA = "112233445", "223344556", "334455667", "445566778"
+
+
+def _claim(http, ref=SALMA, price="800.00", drug="CARDIO_CHRONIC", docs=True, days=2):
     body = {"claimId": "ITK-1", "patientRef": ref, "items": [{"drugClass": drug, "price": price}],
             "docsComplete": docs, "prescriptionDate": (date.today() - timedelta(days=days)).isoformat(),
             "pharmacyRef": "PHA-000001", "pharmacyName": "Pharmacie Al Amal"}
@@ -39,14 +42,15 @@ def test_clean_claim_suggests_tariff_and_hides_payout(http):
 
 
 def test_closed_rights_and_missing_documents_and_old_prescription(http):
-    http.post("/coverage/check", json={"patientRef": "pat_closed"})
-    http.post("/backoffice/members/pat_closed/status", json={"status": "CLOSED", "reason": "test"})
-    assert http.post("/coverage/check", json={"patientRef": "pat_closed"}).json()["active"] is False
-    c = http.get(f"/backoffice/claims/{_claim(http, ref='pat_closed')}").json()
+    http.post(f"/backoffice/members/{KARIM}/status", json={"status": "CLOSED", "reason": "test"})
+    assert http.post("/coverage/check", json={"patientRef": KARIM}).json()["active"] is False
+    c = http.get(f"/backoffice/claims/{_claim(http, ref=KARIM)}").json()
     assert c["suggestion"]["decision"] == "REJECT" and c["suggestion"]["reasonCode"] == "DROITS_FERMES"
-    c = http.get(f"/backoffice/claims/{_claim(http, ref='pat_2', docs=False)}").json()
+    c = http.get(f"/backoffice/claims/{_claim(http, ref='999000111')}").json()
+    assert c["suggestion"]["reasonCode"] == "NON_AFFILIE"
+    c = http.get(f"/backoffice/claims/{_claim(http, ref=YOUSSEF, docs=False)}").json()
     assert c["suggestion"]["reasonCode"] == "PIECES_MANQUANTES"
-    c = http.get(f"/backoffice/claims/{_claim(http, ref='pat_3', days=120)}").json()
+    c = http.get(f"/backoffice/claims/{_claim(http, ref=SALMA, days=120)}").json()
     assert c["suggestion"]["reasonCode"] == "HORS_DELAI"
 
 
@@ -71,3 +75,24 @@ def test_duplicate_detected_after_approval(http):
     http.post(f"/backoffice/claims/{first}/review", json={"decision": "ACCEPT"})
     c = http.get(f"/backoffice/claims/{_claim(http)}").json()
     assert c["suggestion"]["reasonCode"] == "DOUBLON"
+
+
+@pytest.mark.parametrize("body,expected", [
+    ({"immatriculation": SALMA, "cin": "ab123456", "lastName": "BENNANI", "birthDate": "1988-04-12"},
+     {"found": True, "identityMatch": True, "active": True, "memberRef": SALMA}),
+    ({"immatriculation": SALMA, "cin": "ZZ999999", "lastName": "Bennani", "birthDate": "1988-04-12"},
+     {"found": True, "identityMatch": False, "active": False, "memberRef": None}),
+    ({"immatriculation": NADIA, "cin": "FG456789", "lastName": "Tazi", "birthDate": "1992-06-02"},
+     {"found": True, "identityMatch": True, "active": False, "memberRef": NADIA}),
+    ({"immatriculation": "999000111", "cin": "HH111222", "lastName": "Idrissi", "birthDate": "1985-03-03"},
+     {"found": False, "identityMatch": False, "active": False, "memberRef": None}),
+])
+def test_member_verification(http, body, expected):
+    r = http.post("/members/verify", json=body).json()
+    assert {k: r[k] for k in expected} == expected
+    assert "cin" not in r and "birthDate" not in r and "firstName" not in r  # yes/no only, no identity data back
+
+
+def test_member_list_never_exposes_cin_or_birth_date(http):
+    for m in http.get("/backoffice/members").json():
+        assert "cin" not in m and "birthDate" not in m

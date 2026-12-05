@@ -47,9 +47,13 @@ def quote(session: Session, pharmacy_id: int, patient_phone: str, total: Decimal
     patient = _patient_by_phone(session, patient_phone)
     if not patient.consent_id:
         raise HTTPException(403, "No consent on file: CreateConsent must be recorded before scoring")
+    if patient.eligibility != "VERIFIED" or not patient.insurer_member_ref:
+        raise HTTPException(403, "Not covered by a partner insurer: no advance, the patient pays full price as usual ("
+                            + onboarding.ELIGIBILITY_MESSAGES.get(patient.eligibility, patient.eligibility) + ")")
     line = onboarding.credit_line_for(session, patient.id)
 
-    coverage = deps.cnss().coverage_check(patient.baas_subject_id)
+    # Layer 2: rights are re-checked with the insurer at every sale (they can close at any time).
+    coverage = deps.cnss().coverage_check(patient.insurer_member_ref)
     now = db.now(session)
     features = {
         "drug_class": drug_class, "price": float(total),
@@ -143,7 +147,7 @@ def confirm(session: Session, sale_id: int) -> dict:
         db.audit(session, "CIH", "ADVANCE_DISBURSED", f"advance:{adv.id}", amount=str(adv.principal), wallet_ref=disb)
 
         prescribed = (sale.created_at - timedelta(days=sale.prescription_days)).date().isoformat()
-        claim = deps.cnss().submit_claim(f"ITK-{sale.id:06d}", patient.baas_subject_id, sale.drug_class, sale.total,
+        claim = deps.cnss().submit_claim(f"ITK-{sale.id:06d}", patient.insurer_member_ref, sale.drug_class, sale.total,
                                          patient.wallet_contract_id, patient.phone, prescribed, sale.docs_complete,
                                          f"PHA-{pharmacy.id:06d}", pharmacy.name)
         adv.cnss_claim_number, adv.status = claim["claimNumber"], "CLAIM_SUBMITTED"

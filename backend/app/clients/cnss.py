@@ -24,6 +24,11 @@ class CnssClient:
             raise ApiError(self.service, r.status_code, "CNSS_ERROR", str(body)[:200], body)
         return body
 
+    def verify_member(self, immatriculation: str, cin: str, last_name: str, birth_date: str) -> dict:
+        """Onboarding eligibility check. The insurer answers yes/no; it sends back no identity data."""
+        return self._call("POST", "/members/verify", {"immatriculation": immatriculation, "cin": cin,
+                                                       "lastName": last_name, "birthDate": birth_date})
+
     def coverage_check(self, patient_ref: str) -> dict:
         return self._call("POST", "/coverage/check", {"patientRef": patient_ref})
 

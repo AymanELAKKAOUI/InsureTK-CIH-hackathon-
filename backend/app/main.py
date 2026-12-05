@@ -59,6 +59,7 @@ def public_config():
         "policy": [{"minP": str(b.min_p), "advanceShare": str(b.advance_share), "annualRate": str(b.annual_rate),
                     "decision": b.decision} for b in config.ADVANCE_POLICY],
         "drugClasses": [{"code": k, **v} for k, v in config.DRUG_CLASSES.items()],
+        "insurers": list(config.INSURERS), "eligibleInsurers": list(config.ELIGIBLE_INSURERS),
         "preferScenarios": [
             "code=200, example=non_eligible", "code=422, example=facture_non_eligible",
             "code=422, example=historique_insuffisant", "code=403, example=consentement_non_autorise",
@@ -113,19 +114,25 @@ class PatientIn(BaseModel):
     firstName: str
     lastName: str = ""
     insurer: str = "CNSS"
+    immatriculation: str | None = None  # AMO registration number
+    cin: str | None = None  # passed to the insurer for the check, never stored
+    birthDate: str | None = None  # YYYY-MM-DD, never stored
 
 
 @app.post("/patients/onboard")
 def onboard_patient(body: PatientIn, session: Session = Depends(get_session)):
-    p, line = onboarding.onboard_patient(session, body.phone, body.firstName, body.lastName, body.insurer)
-    return {"id": p.id, "walletContractId": p.wallet_contract_id, "consentId": p.consent_id,
-            "creditLine": {"status": line.status, "limit": str(line.limit)}}
+    p, line = onboarding.onboard_patient(session, body.phone, body.firstName, body.lastName, body.insurer,
+                                         body.immatriculation, body.cin, body.birthDate)
+    return {"id": p.id, "firstName": p.first_name, "walletContractId": p.wallet_contract_id, "consentId": p.consent_id,
+            "insurer": p.insurer, "eligibility": p.eligibility,
+            "eligibilityMessage": onboarding.ELIGIBILITY_MESSAGES.get(p.eligibility),
+            "creditLine": None if not line else {"status": line.status, "limit": str(line.limit)}}
 
 
 @app.get("/patients")
 def list_patients(session: Session = Depends(get_session)):
     rows = session.exec(select(Patient).where(Patient.deleted == False)).all()  # noqa: E712
-    return [{"id": p.id, "firstName": p.first_name, "phone": p.phone} for p in rows]
+    return [{"id": p.id, "firstName": p.first_name, "phone": p.phone, "eligibility": p.eligibility} for p in rows]
 
 
 def _patient(session: Session, pid: int) -> Patient:

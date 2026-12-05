@@ -39,6 +39,12 @@ const STATUS_STYLE: Record<string, string> = {
   ACTIVE: "bg-emerald-100 text-emerald-800",
   OFFERED: "bg-sky-100 text-sky-800",
   FUNDED: "bg-emerald-100 text-emerald-800",
+  VERIFIED: "bg-emerald-100 text-emerald-800",
+  NOT_PARTNER: "bg-red-100 text-red-800",
+  NOT_MEMBER: "bg-red-100 text-red-800",
+  IDENTITY_MISMATCH: "bg-red-100 text-red-800",
+  RIGHTS_CLOSED: "bg-red-100 text-red-800",
+  ALREADY_LINKED: "bg-red-100 text-red-800",
 };
 
 export function Badge({ status }: { status: string }) {

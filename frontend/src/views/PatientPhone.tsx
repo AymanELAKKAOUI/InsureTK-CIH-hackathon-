@@ -45,6 +45,16 @@ export default function PatientPhone() {
           </div>
 
           <div className="space-y-4 p-4">
+            {v && (
+              <div className={`rounded-2xl p-3 text-sm shadow-sm ${v.eligibility === "VERIFIED" ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"}`}>
+                <div className="flex items-center justify-between font-bold">
+                  <span>Insurance · {v.insurer.replace("_", " ")}</span>
+                  <span>{v.eligibility === "VERIFIED" ? "✓ Verified" : "✗ Not eligible"}</span>
+                </div>
+                <div className="text-xs">{v.insurerMemberRef ? `Registration ${v.insurerMemberRef} · ` : ""}{v.eligibilityMessage}</div>
+                {v.eligibility !== "VERIFIED" && <div className="mt-1 text-xs">No health credit line: pay full price at the pharmacy, as usual.</div>}
+              </div>
+            )}
             {v?.creditLine && (
               <div className="rounded-2xl bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">

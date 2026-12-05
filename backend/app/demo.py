@@ -23,9 +23,25 @@ router = APIRouter(prefix="/demo", tags=["demo"])
 
 # Demo cast (synthetic people)
 PHARMACY = {"name": "Pharmacie Al Amal", "phone": "212661000111", "city": "Ifrane"}
-SALMA = {"phone": "212661234567", "first_name": "Salma", "last_name": "Bennani", "topup": Decimal("1000")}
-YOUSSEF = {"phone": "212662345678", "first_name": "Youssef", "last_name": "Alaoui", "topup": Decimal("3000")}
-FAMILY = {"phone": "212663456789", "first_name": "Karim", "last_name": "Bennani", "topup": Decimal("500")}
+# Insurance data matches the mock insurer's synthetic member registry (mocks/cnss/app.py SEED_MEMBERS).
+SALMA = {"phone": "212661234567", "first_name": "Salma", "last_name": "Bennani", "topup": Decimal("1000"),
+         "insurer": "CNSS", "immatriculation": "112233445", "cin": "AB123456", "birth_date": "1988-04-12"}
+YOUSSEF = {"phone": "212662345678", "first_name": "Youssef", "last_name": "Alaoui", "topup": Decimal("3000"),
+           "insurer": "CNSS", "immatriculation": "223344556", "cin": "CD234567", "birth_date": "1975-09-30"}
+FAMILY = {"phone": "212663456789", "first_name": "Karim", "last_name": "Bennani", "topup": Decimal("500"),
+          "insurer": "CNSS", "immatriculation": "334455667", "cin": "EE345678", "birth_date": "1960-01-15"}
+
+# Presets for the onboarding card in Demo control: one success and the three refusal cases.
+ONBOARDING_PRESETS = [
+    {"label": "Amine · CNSS, wrong CIN", "phone": "212664000001", "firstName": "Amine", "lastName": "Bennani",
+     "insurer": "CNSS", "immatriculation": "112233445", "cin": "ZZ999999", "birthDate": "1988-04-12"},
+    {"label": "Nadia · CNSS, rights closed", "phone": "212664000002", "firstName": "Nadia", "lastName": "Tazi",
+     "insurer": "CNSS", "immatriculation": "445566778", "cin": "FG456789", "birthDate": "1992-06-02"},
+    {"label": "Omar · not a CNSS member", "phone": "212664000003", "firstName": "Omar", "lastName": "Idrissi",
+     "insurer": "CNSS", "immatriculation": "999000111", "cin": "HH111222", "birthDate": "1985-03-03"},
+    {"label": "Leila · non-partner mutuelle", "phone": "212664000004", "firstName": "Leila", "lastName": "Fassi",
+     "insurer": "MUTUELLE_B", "immatriculation": "", "cin": "JJ333444", "birthDate": "1990-11-20"},
+]
 
 STORIES = {
     "A": {"patient": SALMA, "total": Decimal("800"), "drugClass": "CARDIO_CHRONIC"},
@@ -35,7 +51,8 @@ STORIES = {
 
 
 def _seed_patient(session: Session, cast: dict) -> Patient:
-    patient, _ = onboarding.onboard_patient(session, cast["phone"], cast["first_name"], cast["last_name"])
+    patient, _ = onboarding.onboard_patient(session, cast["phone"], cast["first_name"], cast["last_name"],
+                                            cast["insurer"], cast["immatriculation"], cast["cin"], cast["birth_date"])
     deps.wallet().cash_in_v2(patient.wallet_contract_id, patient.phone, cast["topup"], "Demo top-up")
     db.audit(session, "demo", "WALLET_TOPUP", f"patient:{patient.id}", amount=str(cast["topup"]))
     session.commit()
@@ -66,6 +83,11 @@ def reset(session: Session = Depends(get_session)):
         s.commit()
         return {"ok": True, "pharmacyId": ph.id, "patients": {"salma": salma.id, "youssef": youssef.id},
                 "baasMode": deps.baas().last_mode}
+
+
+@router.get("/onboarding-presets")
+def onboarding_presets():
+    return ONBOARDING_PRESETS
 
 
 class StoryIn(BaseModel):

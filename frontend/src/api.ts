@@ -58,11 +58,13 @@ export type PublicConfig = {
   policy: { minP: string; advanceShare: string; annualRate: string; decision: string }[];
   drugClasses: { code: string; label: string; chronic: boolean; high_price: boolean; refund_rate: string }[];
   preferScenarios: string[];
+  insurers: string[]; eligibleInsurers: string[];
 };
 
 export type PatientView = {
   id: number; firstName: string; phone: string; walletContractId: string; walletBalance: string | null;
   insurer: string; consentId: string | null; deleted: boolean;
+  eligibility: string; eligibilityMessage: string | null; insurerMemberRef: string | null;
   creditLine: { status: string; limit: string; used: string; available: string; lender: string } | null;
   advances: Advance[];
   repayments: { advanceId: number; amount: string; toPrincipal: string; toFee: string; source: string; walletRef: string; at: string }[];

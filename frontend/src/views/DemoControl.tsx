@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, mad, type PublicConfig } from "../api";
+import Onboarding from "./Onboarding";
 import { Badge, Btn, Card, ErrorNote, Sandbox } from "../components/ui";
 
 type State = { prefer: string | null; clockOffsetDays: number; now: string; baasMode: string; demoSkipOfferPeriod: boolean;
@@ -29,6 +30,8 @@ export default function DemoControl({ onGo }: { onGo: (t: "counter" | "patient" 
         <Card title="1 · Reset" right={<span className="text-sm text-slate-500">Seeds Pharmacie Al Amal, Salma, Youssef, Karim</span>}>
           <Btn size="lg" tone="slate" disabled={run.isPending} onClick={() => act("Reset & seed", () => api.post("/demo/reset"))}>Reset & seed demo</Btn>
         </Card>
+
+        <Onboarding />
 
         <Card title="2 · Stories">
           <div className="grid gap-3 sm:grid-cols-2">

@@ -30,7 +30,7 @@ type Claim = {
 };
 type Stats = { received: number; toReview: number; awaitingPayment: number; awaitingPaymentAmount: string; paid: number; paidAmount: string; rejected: number; rejectionRate: number | null; avgDecisionHours: number | null };
 type Run = { runId: string; at: string; count: number; total: string; paid: string[]; failed: unknown[] };
-type Member = { patientRef: string; immatriculation: string; regime: string; status: string; since: string; closedReason: string | null };
+type Member = { patientRef: string; immatriculation: string; firstName: string; lastName: string; regime: string; status: string; since: string; closedReason: string | null };
 type Reason = { code: string; label: string };
 
 const CLAIM_STYLE: Record<string, string> = {
@@ -133,17 +133,17 @@ export default function Insurer() {
         <Card title="Member registry (AMO rights)">
           <ErrorNote error={memberStatus.error} />
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-2">Immatriculation</th><th>Regime</th><th>Member since</th><th>Rights</th><th /></tr></thead>
+            <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-2">Immatriculation</th><th>Member</th><th>Regime</th><th>Member since</th><th>Rights</th><th /></tr></thead>
             <tbody>
               {members.data?.map((m) => (
                 <tr key={m.patientRef} className="border-t border-slate-100">
-                  <td className="py-2 font-mono text-xs">{m.immatriculation}</td><td>{m.regime}</td><td className="text-xs">{m.since}</td>
+                  <td className="py-2 font-mono text-xs">{m.immatriculation}</td><td>{m.firstName} {m.lastName}</td><td>{m.regime}</td><td className="text-xs">{m.since}</td>
                   <td><span className={`rounded-md px-2 py-0.5 text-xs font-bold ${m.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>{m.status === "ACTIVE" ? "OPEN" : "CLOSED"}</span>
                     {m.closedReason && <div className="text-xs text-slate-500">{m.closedReason}</div>}</td>
                   <td className="text-right"><Btn tone="ghost" onClick={() => memberStatus.mutate(m)} disabled={memberStatus.isPending}>{m.status === "ACTIVE" ? "Close rights" : "Reopen"}</Btn></td>
                 </tr>
               ))}
-              {members.data?.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-slate-500">No members yet.</td></tr>}
+              {members.data?.length === 0 && <tr><td colSpan={6} className="py-4 text-center text-slate-500">No members yet.</td></tr>}
             </tbody>
           </table>
           <p className="mt-3 text-xs text-slate-500">Closing rights makes the next coverage check fail, so InsureTK will not advance anything for that member.</p>

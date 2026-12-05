@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 from app import config, db
 from app.clients.base import ApiError, redact_phone
 from app.models import Advance, CreditLine, Instalment, InvoiceAdvance, Patient, Pharmacy, Repayment, Sale
-from app.services import deps, pricing
+from app.services import deps, onboarding, pricing
 
 
 def advance_view(session: Session, adv: Advance, sale: Sale | None = None) -> dict:
@@ -87,6 +87,8 @@ def patient_view(session: Session, patient: Patient) -> dict:
     return {
         "id": patient.id, "firstName": patient.first_name, "phone": redact_phone(patient.phone),
         "walletContractId": patient.wallet_contract_id, "walletBalance": balance, "insurer": patient.insurer,
+        "eligibility": patient.eligibility, "eligibilityMessage": onboarding.ELIGIBILITY_MESSAGES.get(patient.eligibility),
+        "insurerMemberRef": ("*****" + patient.insurer_member_ref[-4:]) if patient.insurer_member_ref else None,
         "consentId": patient.consent_id, "deleted": patient.deleted,
         "creditLine": None if not line else {
             "status": line.status, "limit": str(line.limit), "used": str(line.used), "lender": line.lender,

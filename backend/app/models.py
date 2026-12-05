@@ -42,6 +42,11 @@ class Patient(SQLModel, table=True):
     consent_id: Optional[str] = None  # BaaS CreateConsent id (cns_...)
     baas_subject_id: Optional[str] = None
     insurer: str = "CNSS"
+    # Eligibility: verified once at onboarding with the insurer. We keep the member reference (needed to
+    # file claims) but never the CIN or birth date, which are only passed through for the check (rule 8).
+    insurer_member_ref: Optional[str] = None
+    eligibility: str = "PENDING"  # PENDING | VERIFIED | NOT_PARTNER | NOT_MEMBER | IDENTITY_MISMATCH | RIGHTS_CLOSED
+    eligibility_checked_at: Optional[datetime] = None
     deleted: bool = False
     created_at: datetime = Field(default_factory=utcnow)
 

@@ -43,6 +43,11 @@ advance turns `REPAID` in **Ops**. To show a rejection with a reason, click **Re
 
 ## Extras for questions
 
+- **"Who can use this?"** Demo control → **Patient onboarding · insurer eligibility**. Click a preset, then
+  **Onboard & verify**: *Nadia* (rights closed), *Omar* (not a member), *Amine* (wrong CIN), *Leila* (mutuelle
+  that isn't a partner). Each gets no credit line. Then try a sale for her phone at the Counter: refused,
+  "pays full price as usual". Say: "CIH only advances against a refund a partner insurer will actually pay."
+
 - **Closed AMO rights**: Insurer tab → Member registry → **Close rights** for a member. Their next quote gets no
   advance, because the coverage check fails.
 

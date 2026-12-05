@@ -67,7 +67,8 @@ line**, and the payout wallet is masked.
 
 | Call | Path | Who calls it |
 |---|---|---|
-| Coverage check | `POST /coverage/check` | InsureTK at quote time |
+| Member eligibility | `POST /members/verify` (registration no., CIN, last name, birth date) → yes/no only | InsureTK at patient onboarding |
+| Coverage check | `POST /coverage/check` (registration no.) | InsureTK at every quote |
 | Claim intake (télétransmission) | `POST /claims` (items, `prescriptionDate`, `docsComplete`, `pharmacyRef`) | InsureTK after disbursement |
 | Claims queue / file | `GET /backoffice/claims?status=`, `POST /backoffice/claims/{n}/open` | insurer agent |
 | Decision with reason code | `POST /backoffice/claims/{n}/review` (`ACCEPT` / `PARTIAL` / `REJECT`, `reasonCode`, `comment`) | insurer agent |
@@ -75,6 +76,15 @@ line**, and the payout wallet is masked.
 | Member rights | `GET /backoffice/members`, `POST /backoffice/members/{ref}/status` | insurer |
 | Stats, reasons | `GET /backoffice/stats`, `GET /backoffice/reasons` | insurer portal |
 | Demo shortcut | `POST /demo/claims/{n}/decide`: review and pay at once | Demo control |
+
+**Who gets an advance (eligibility).** Only members of a partner insurer (`ELIGIBLE_INSURERS` in
+`config.py`, CNSS at launch) with open rights get a credit line. At onboarding, after `CreateConsent`, InsureTK
+sends the AMO registration number, CIN, last name and birth date to the insurer, which answers yes or no without
+sending identity data back. Outcomes: `VERIFIED`, `NOT_PARTNER`, `NOT_MEMBER`, `IDENTITY_MISMATCH`,
+`RIGHTS_CLOSED`, `ALREADY_LINKED` (one membership can only be linked to one wallet). We store the registration
+number (needed to file claims), never the CIN or birth date. Anyone not verified gets no credit line and pays
+full price at the pharmacy; their quote is refused with a clear message. Rights are re-checked at every sale.
+The member registry in the mock is synthetic. A real eligibility check needs an agreement with the insurer.
 
 Automatic checks run on each claim: rights open, documents complete, prescription under 90 days, reimbursable
 class, no duplicate in 2 days. They produce a suggested decision; the agent decides. Approving at an amount other

@@ -98,6 +98,9 @@ DRUG_CLASSES: dict[str, dict] = {
 }
 
 INSURERS = ("CNSS", "MUTUELLE_A", "MUTUELLE_B")
+# Only members of partner insurers get a health credit line: CIH advances against a refund that a partner
+# insurer will actually pay. Everyone else pays full price at the pharmacy, as today.
+ELIGIBLE_INSURERS = ("CNSS",)
 
 # Wallet / payment constants
 SANDBOX_OTP = "123456"

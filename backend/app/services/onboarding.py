@@ -46,12 +46,54 @@ def onboard_pharmacy(session: Session, name: str, phone: str, city: str = "Ifran
     return ph
 
 
-def onboard_patient(session: Session, phone: str, first_name: str, last_name: str = "",
-                    insurer: str = "CNSS") -> tuple[Patient, CreditLine]:
-    """Wallet precreate + activate, CreateConsent (before any scoring), credit line OFFERED."""
+ELIGIBILITY_MESSAGES = {
+    "VERIFIED": "Member of a partner insurer, rights open",
+    "NOT_PARTNER": "Insurer is not an InsureTK partner: no health credit line",
+    "NOT_MEMBER": "The insurer does not know this registration number",
+    "IDENTITY_MISMATCH": "CIN, last name or birth date do not match the insurer's records",
+    "RIGHTS_CLOSED": "Member found, but AMO rights are closed",
+    "ALREADY_LINKED": "This insurance membership is already linked to another wallet",
+}
+
+
+def verify_eligibility(session: Session, patient: Patient, insurer: str, immatriculation: str | None,
+                       cin: str | None, last_name: str, birth_date: str | None) -> str:
+    """Ask the insurer whether this person is a covered member. Consent must already be on file."""
+    if not patient.consent_id:
+        raise HTTPException(403, "Consent must be recorded before sharing data with the insurer")
+    patient.insurer = insurer
+    if insurer not in config.ELIGIBLE_INSURERS:
+        status = "NOT_PARTNER"
+    elif not (immatriculation and cin and birth_date and last_name):
+        raise HTTPException(422, "AMO registration number, CIN, last name and birth date are required")
+    else:
+        res = deps.cnss().verify_member(immatriculation, cin, last_name, birth_date)
+        status = ("NOT_MEMBER" if not res.get("found") else "IDENTITY_MISMATCH" if not res.get("identityMatch")
+                  else "RIGHTS_CLOSED" if not res.get("active") else "VERIFIED")
+        taken = session.exec(select(Patient).where(Patient.insurer_member_ref == res.get("memberRef"),
+                                                   Patient.id != patient.id, Patient.deleted == False)).first()  # noqa: E712
+        if status in ("VERIFIED", "RIGHTS_CLOSED") and taken:
+            status = "ALREADY_LINKED"  # one membership, one wallet: blocks onboarding someone else's insurance
+        patient.insurer_member_ref = res.get("memberRef") if status in ("VERIFIED", "RIGHTS_CLOSED") else None
+    patient.eligibility, patient.eligibility_checked_at = status, db.now(session)
+    session.add(patient)
+    db.audit(session, "insuretk", "ELIGIBILITY_CHECKED", f"patient:{patient.id}", insurer=insurer, result=status)
+    session.commit()
+    return status
+
+
+def onboard_patient(session: Session, phone: str, first_name: str, last_name: str = "", insurer: str = "CNSS",
+                    immatriculation: str | None = None, cin: str | None = None,
+                    birth_date: str | None = None) -> tuple[Patient, CreditLine | None]:
+    """Wallet precreate + activate, CreateConsent, insurer eligibility check, then a credit line OFFERED
+    only for verified members of a partner insurer. Calling again for a patient who failed the check
+    re-runs it (e.g. after a typo)."""
     existing = session.exec(select(Patient).where(Patient.phone == phone, Patient.deleted == False)).first()  # noqa: E712
-    if existing:
+    if existing and existing.eligibility == "VERIFIED":
         raise HTTPException(409, "Patient already onboarded")
+    if existing:
+        verify_eligibility(session, existing, insurer, immatriculation, cin, last_name, birth_date)
+        return existing, _open_line_if_eligible(session, existing)
     wallet, baas = deps.wallet(), deps.baas()
     token = wallet.precreate(phone, first_name, last_name)
     act = wallet.activate(token)
@@ -66,16 +108,27 @@ def onboard_patient(session: Session, phone: str, first_name: str, last_name: st
     consent = baas.create_consent(patient.baas_subject_id, proof=f"insuretk-consent-v1|{now.isoformat()}Z")
     patient.consent_id = consent["consentId"]
 
-    line = CreditLine(patient_id=patient.id, limit=config.CREDIT_LINE_LIMIT, status="OFFERED", offered_at=now)
-    session.add(line)
     db.audit(session, "patient", "CONSENT_RECORDED", f"patient:{patient.id}", consent_id=consent["consentId"])
-    db.audit(session, "CIH", "CREDIT_LINE_OFFERED", f"patient:{patient.id}", limit=str(line.limit))
     session.commit()
+    verify_eligibility(session, patient, insurer, immatriculation, cin, last_name, birth_date)
+    return patient, _open_line_if_eligible(session, patient)
+
+
+def _open_line_if_eligible(session: Session, patient: Patient) -> CreditLine | None:
+    if patient.eligibility != "VERIFIED":
+        return None
+    line = session.exec(select(CreditLine).where(CreditLine.patient_id == patient.id)).first()
+    if not line:
+        line = CreditLine(patient_id=patient.id, limit=config.CREDIT_LINE_LIMIT, status="OFFERED",
+                          offered_at=db.now(session))
+        session.add(line)
+        db.audit(session, "CIH", "CREDIT_LINE_OFFERED", f"patient:{patient.id}", limit=str(line.limit))
+        session.commit()
     if settings.demo_skip_offer_period:
         activate_credit_line(session, patient.id, force=True)
     session.refresh(patient)
     session.refresh(line)
-    return patient, line
+    return line
 
 
 def credit_line_for(session: Session, patient_id: int) -> CreditLine:

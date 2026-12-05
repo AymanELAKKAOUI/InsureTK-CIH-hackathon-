@@ -143,3 +143,50 @@ def test_insurer_rejection_reason_reaches_ledger(api, stack):
                  json={"decision": "REJECT", "reasonCode": "PIECES_MANQUANTES"}).raise_for_status()
     adv = wait_for(lambda: (a := _advance(api, q["advanceId"]))["status"] == "IN_INSTALMENTS" and a)
     assert adv["claimReason"] == "PIECES_MANQUANTES"
+
+
+def _onboard(api, preset_label_start):
+    preset = next(p for p in api.get("/demo/onboarding-presets").json() if p["label"].startswith(preset_label_start))
+    body = {k: v for k, v in preset.items() if k != "label"}
+    return body, api.post("/patients/onboard", json=body)
+
+
+@pytest.mark.parametrize("who,expected", [("Amine", "IDENTITY_MISMATCH"), ("Nadia", "RIGHTS_CLOSED"),
+                                          ("Omar", "NOT_MEMBER"), ("Leila", "NOT_PARTNER")])
+def test_onboarding_refuses_non_eligible_patients(api, who, expected):
+    body, r = _onboard(api, who)
+    assert r.status_code == 200, r.text
+    assert r.json()["eligibility"] == expected and r.json()["creditLine"] is None
+    pharmacy_id = api.get("/pharmacies").json()[0]["id"]
+    q = api.post("/sales/quote", json={"pharmacyId": pharmacy_id, "patientPhone": body["phone"], "total": "800",
+                                       "drugClass": "CARDIO_CHRONIC"})
+    assert q.status_code == 403 and "full price" in q.json()["detail"]
+
+
+def test_onboarding_retry_after_rights_reopen(api, stack):
+    import httpx
+
+    body, r = _onboard(api, "Nadia")
+    assert r.json()["eligibility"] == "RIGHTS_CLOSED"
+    httpx.post(f"{stack['cnss']}/backoffice/members/{body['immatriculation']}/status", json={"status": "ACTIVE"})
+    r = api.post("/patients/onboard", json=body)  # same phone: re-runs the check
+    assert r.json()["eligibility"] == "VERIFIED" and r.json()["creditLine"]["status"] == "ACTIVE"
+    assert api.post("/patients/onboard", json=body).status_code == 409
+
+
+def test_one_membership_one_wallet(api):
+    # Correct identity data for Salma's membership, but from a different phone/wallet
+    body = {"phone": "212664000099", "firstName": "Salma", "lastName": "Bennani", "insurer": "CNSS",
+            "immatriculation": "112233445", "cin": "AB123456", "birthDate": "1988-04-12"}
+    r = api.post("/patients/onboard", json=body).json()
+    assert r["eligibility"] == "ALREADY_LINKED" and r["creditLine"] is None
+
+
+def test_seeded_patients_are_verified_and_claims_use_member_ref(api, stack):
+    import httpx
+
+    p = _patient(api, SALMA)
+    assert p["eligibility"] == "VERIFIED" and p["insurerMemberRef"].endswith("3445")
+    _, c = _quote_and_confirm(api)
+    claim = httpx.get(f"{stack['cnss']}/backoffice/claims/{c['claimNumber']}").json()
+    assert claim["patientRef"] == "112233445" and claim["member"]["status"] == "ACTIVE"

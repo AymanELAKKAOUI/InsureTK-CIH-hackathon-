@@ -67,6 +67,10 @@ ports 14020/14030/18000 with a throwaway database, about 30 s).
 | C · anomaly | Youssef's 4th biotherapy purchase in 7 days → advance 0, sale held for review. | pays 1,500 full price |
 | D · invoice advance (stretch) | 12,000 MAD tiers-payant invoice to the insurer → CIH invoice advance. | 9,600 advanced · fee 144 |
 
+Only verified members of a partner insurer (CNSS at launch) get a health credit line: onboarding checks the
+AMO registration number against the CIN, last name and birth date with the insurer, and every sale re-checks
+that rights are open. Everyone else pays full price, as today.
+
 The UI has five tabs: Pharmacy counter, Patient phone, Ops (CIH's view), **Insurer · CNSS** (the insurer's own
 back-office: claims queue, automatic checks, tariff, approve / partial / reject with reason codes, refund
 payment runs, member rights) and Demo control. The insurer tab talks only to the mock insurer and never shows

@@ -65,8 +65,10 @@ def test_wallet_mock_accepts_typo_and_correct_spelling(monkeypatch):
 
 def test_cnss_mock_smoke():
     http = TestClient(cnss_app)
-    assert http.post("/coverage/check", json={"patientRef": "pat_1"}).json() == {"active": True, "regime": "AMO"}
-    r = http.post("/claims", json={"claimId": "c1", "patientRef": "pat_1", "items": [{"drugClass": "X", "price": "1"}]})
+    http.post("/demo/reset")
+    assert http.post("/coverage/check", json={"patientRef": "112233445"}).json() == {"active": True, "regime": "AMO", "found": True}
+    assert http.post("/coverage/check", json={"patientRef": "pat_1"}).json()["found"] is False
+    r = http.post("/claims", json={"claimId": "c1", "patientRef": "112233445", "items": [{"drugClass": "X", "price": "1"}]})
     assert r.json()["status"] == "RECEIVED"
     c = http.get(f"/claims/{r.json()['claimNumber']}").json()
     assert c["status"] == "RECEIVED" and c["suggestion"]["reasonCode"] == "NON_REMBOURSABLE"

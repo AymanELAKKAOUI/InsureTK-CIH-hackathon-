@@ -49,10 +49,21 @@ REASONS = {
     "DOUBLON": "Dossier identique déjà remboursé",
     "NON_REMBOURSABLE": "Classe thérapeutique non remboursable",
     "BASE_PLAFONNEE": "Remboursement limité à la base de remboursement",
+    "NON_AFFILIE": "Assuré inconnu de la caisse",
     "AUTRE": "Autre motif (voir commentaire)",
 }
 
-MEMBERS: dict[str, dict] = {}  # patientRef -> member
+# SYNTHETIC member registry (people invented for the demo). Key = immatriculation, which is also the
+# patientRef InsureTK uses once a member is verified.
+SEED_MEMBERS = [
+    {"immatriculation": "112233445", "cin": "AB123456", "lastName": "Bennani", "firstName": "Salma", "birthDate": "1988-04-12"},
+    {"immatriculation": "223344556", "cin": "CD234567", "lastName": "Alaoui", "firstName": "Youssef", "birthDate": "1975-09-30"},
+    {"immatriculation": "334455667", "cin": "EE345678", "lastName": "Bennani", "firstName": "Karim", "birthDate": "1960-01-15"},
+    {"immatriculation": "445566778", "cin": "FG456789", "lastName": "Tazi", "firstName": "Nadia", "birthDate": "1992-06-02",
+     "status": "CLOSED", "closedReason": "Période de cotisation insuffisante"},
+]
+
+MEMBERS: dict[str, dict] = {}  # immatriculation -> member
 CLAIMS: dict[str, dict] = {}  # claimNumber -> claim
 PAYMENT_RUNS: list[dict] = []
 
@@ -65,15 +76,28 @@ def money(v) -> Decimal:
     return Decimal(v).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def member_for(patient_ref: str) -> dict:
-    """Members are created on first contact (sandbox): AMO regime, rights open."""
-    if patient_ref not in MEMBERS:
-        MEMBERS[patient_ref] = {
-            "patientRef": patient_ref, "immatriculation": f"{random.randint(100000000, 999999999)}",
-            "regime": "AMO", "status": "ACTIVE", "since": (now() - timedelta(days=random.randint(400, 3000))).date().isoformat(),
-            "closedReason": None,
+def seed_members() -> None:
+    MEMBERS.clear()
+    for i, m in enumerate(SEED_MEMBERS):
+        MEMBERS[m["immatriculation"]] = {
+            "patientRef": m["immatriculation"], "immatriculation": m["immatriculation"], "cin": m["cin"],
+            "lastName": m["lastName"], "firstName": m["firstName"], "birthDate": m["birthDate"], "regime": "AMO",
+            "status": m.get("status", "ACTIVE"), "closedReason": m.get("closedReason"),
+            "since": (now() - timedelta(days=700 + 400 * i)).date().isoformat(),
         }
-    return MEMBERS[patient_ref]
+
+
+def member_for(patient_ref: str) -> dict | None:
+    """No auto-enrolment: someone the insurer doesn't know is simply not covered."""
+    return MEMBERS.get(patient_ref)
+
+
+def member_public(m: dict) -> dict:
+    return {k: m[k] for k in ("patientRef", "immatriculation", "firstName", "lastName", "regime", "status",
+                              "since", "closedReason")}
+
+
+seed_members()
 
 
 # ---------------------------------------------------------------------------
@@ -81,6 +105,13 @@ def member_for(patient_ref: str) -> dict:
 # ---------------------------------------------------------------------------
 class CoverageIn(BaseModel):
     patientRef: str
+
+
+class VerifyIn(BaseModel):
+    immatriculation: str
+    cin: str
+    lastName: str
+    birthDate: str  # YYYY-MM-DD
 
 
 class Item(BaseModel):
@@ -127,11 +158,12 @@ class MemberStatusIn(BaseModel):
 # ---------------------------------------------------------------------------
 def adjudicate(claim: dict) -> dict:
     """Automatic checks + tariff. The agent sees the suggestion and makes the decision."""
-    member = MEMBERS.get(claim["patientRef"]) or member_for(claim["patientRef"])
+    member = member_for(claim["patientRef"])
     checks = []
 
-    ok = member["status"] == "ACTIVE"
-    checks.append({"code": "COVERAGE", "label": "Droits AMO ouverts", "ok": ok, "reason": None if ok else "DROITS_FERMES"})
+    ok = member is not None and member["status"] == "ACTIVE"
+    checks.append({"code": "COVERAGE", "label": "Assuré connu, droits AMO ouverts", "ok": ok,
+                   "reason": None if ok else ("NON_AFFILIE" if member is None else "DROITS_FERMES")})
 
     ok = bool(claim["docsComplete"])
     checks.append({"code": "DOCUMENTS", "label": "Ordonnance et feuille de soins complètes", "ok": ok,
@@ -180,7 +212,7 @@ def adjudicate(claim: dict) -> dict:
 
 def claim_view(c: dict) -> dict:
     adj = adjudicate(c)
-    m = adj["member"]
+    m = adj["member"] or {"immatriculation": c["patientRef"], "regime": None, "status": "UNKNOWN"}
     return {**{k: v for k, v in c.items() if k not in ("payoutContractId", "payoutPhone")},
             "member": {"immatriculation": m["immatriculation"], "regime": m["regime"], "status": m["status"]},
             "checks": adj["checks"], "tariff": adj["tariff"], "suggestion": adj["suggestion"],
@@ -268,12 +300,27 @@ async def _pay_claim(claim: dict, run_id: str | None = None) -> None:
 @app.post("/coverage/check")
 def coverage_check(body: CoverageIn):
     m = member_for(body.patientRef)
-    return {"active": m["status"] == "ACTIVE", "regime": m["regime"]}
+    if not m:
+        return {"active": False, "regime": None, "found": False}
+    return {"active": m["status"] == "ACTIVE", "regime": m["regime"], "found": True}
+
+
+@app.post("/members/verify")
+def verify_member(body: VerifyIn):
+    """Eligibility check at onboarding (done with the patient's consent). Answers yes/no only: it never
+    returns the member's identity data to the caller."""
+    m = MEMBERS.get(body.immatriculation.strip())
+    if not m:
+        return {"found": False, "identityMatch": False, "active": False, "regime": None, "memberRef": None}
+    match = (m["cin"].upper() == body.cin.strip().upper() and m["lastName"].lower() == body.lastName.strip().lower()
+             and m["birthDate"] == body.birthDate)
+    log.info("member verify %s -> match=%s", body.immatriculation[-3:].rjust(9, "*"), match)
+    return {"found": True, "identityMatch": match, "active": match and m["status"] == "ACTIVE",
+            "regime": m["regime"] if match else None, "memberRef": m["immatriculation"] if match else None}
 
 
 @app.post("/claims")
 def submit_claim(body: ClaimIn):
-    member_for(body.patientRef)
     number = f"CNSS-{now():%Y%m%d}-{random.randint(100000, 999999)}"
     at = now().isoformat()
     CLAIMS[number] = {**body.model_dump(), "claimNumber": number, "status": "RECEIVED", "receivedAt": at,
@@ -368,17 +415,19 @@ def stats():
 
 @app.get("/backoffice/members")
 def list_members():
-    return list(MEMBERS.values())
+    return [member_public(m) for m in MEMBERS.values()]
 
 
 @app.post("/backoffice/members/{patient_ref}/status")
 def set_member_status(patient_ref: str, body: MemberStatusIn):
     m = member_for(patient_ref)
+    if not m:
+        raise HTTPException(404, "unknown member")
     status = body.status.upper()
     if status not in ("ACTIVE", "CLOSED"):
         raise HTTPException(422, "status must be ACTIVE or CLOSED")
     m.update(status=status, closedReason=body.reason if status == "CLOSED" else None)
-    return m
+    return member_public(m)
 
 
 @app.get("/backoffice/reasons")
@@ -408,6 +457,8 @@ async def decide(claim_number: str, body: DecideIn):
 @app.post("/demo/patients/{patient_ref}/coverage")
 def set_coverage(patient_ref: str, active: bool = True):
     m = member_for(patient_ref)
+    if not m:
+        raise HTTPException(404, "unknown member")
     m["status"] = "ACTIVE" if active else "CLOSED"
     return {"patientRef": patient_ref, "active": active}
 
@@ -415,7 +466,7 @@ def set_coverage(patient_ref: str, active: bool = True):
 @app.post("/demo/reset")
 def reset():
     CLAIMS.clear()
-    MEMBERS.clear()
+    seed_members()
     PAYMENT_RUNS.clear()
     return {"ok": True}
 
