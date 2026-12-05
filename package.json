@@ -1,0 +1,18 @@
+{
+  "name": "insuretk",
+  "private": true,
+  "description": "InsureTK for pharmacies - CIH Bank University Hackathon Tour 2026 (Ifrane)",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node scripts/py.mjs backend -m pytest",
+    "test:unit": "node scripts/py.mjs backend -m pytest -m \"not integration\"",
+    "ml:data": "node scripts/py.mjs . ml/generate_data.py",
+    "ml:train": "node scripts/py.mjs . ml/train.py",
+    "backend": "node scripts/py.mjs . -m uvicorn app.main:app --app-dir backend --port 8000 --reload",
+    "mock:wallet": "node scripts/py.mjs . -m uvicorn mocks.wallet.app:app --port 4020",
+    "mock:cnss": "node scripts/py.mjs . -m uvicorn mocks.cnss.app:app --port 4030",
+    "mock:baas": "npx --yes @stoplight/prism-cli@5 mock docs/cih/baas-pro-tpe-openapi.yaml -p 4010 -h 127.0.0.1",
+    "web": "npm --prefix frontend run dev"
+  }
+}

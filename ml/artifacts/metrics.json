@@ -1,0 +1,64 @@
+{
+  "trained_at": "2026-12-05T14:08:15+00:00",
+  "dataset": {
+    "rows": 20000,
+    "acceptance_rate": 0.8677,
+    "synthetic": true
+  },
+  "p_accept": {
+    "auc": 0.8407,
+    "brier": 0.0772,
+    "calibration": {
+      "mean_pred": [
+        0.3648,
+        0.7504,
+        0.8834,
+        0.9256,
+        0.9424,
+        0.9517,
+        0.9563,
+        0.9603,
+        0.9626,
+        0.9673
+      ],
+      "frac_pos": [
+        0.3582,
+        0.7462,
+        0.8725,
+        0.938,
+        0.9433,
+        0.9603,
+        0.9505,
+        0.9663,
+        0.9661,
+        0.9775
+      ]
+    }
+  },
+  "expected_refund": {
+    "mae_mad": 14.25
+  },
+  "expected_days": {
+    "mae_days": 2.4
+  },
+  "anomaly": {
+    "iforest_flag_rate": 0.01,
+    "iforest_recall_on_bursts": 0.6207,
+    "rule": ">= 3 prior purchases of the same high-price class within 7 days"
+  },
+  "reference_values": {
+    "drug_class": "ANTIBIOTIC",
+    "insurer": "CNSS",
+    "price": 246.14499999999998,
+    "reference_price": 240.14,
+    "price_ratio": 1.0,
+    "coverage_active": 1.0,
+    "docs_complete": 1.0,
+    "days_since_prescription": 3.0,
+    "patient_prior_claims": 6.0,
+    "patient_prior_rejections": 0.0,
+    "pharmacy_id": 25.0,
+    "month": 6.0,
+    "same_class_7d": 0.0
+  }
+}

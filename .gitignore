@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+frontend/dist/
+ml/data/
+# ml/artifacts/ is committed on purpose so the demo works without retraining

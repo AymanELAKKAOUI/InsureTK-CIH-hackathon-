@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-500: #0f9f6e;
+  --color-brand-600: #0b7f58;
+  --color-brand-700: #075e42;
+  --color-ink: #0f172a;
+}
+
+html, body, #root { height: 100%; }
+body { background: #f1f5f9; color: var(--color-ink); }
+.font-ar { font-family: "Noto Sans Arabic", "Inter", sans-serif; }

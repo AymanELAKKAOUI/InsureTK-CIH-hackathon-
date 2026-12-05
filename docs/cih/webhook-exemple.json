@@ -1,0 +1,17 @@
+{
+  "id": "evt_8K2M4P",
+  "type": "payment_link.paid",
+  "createdAt": "2026-12-04T16:41:02Z",
+  "apiVersion": "1.0",
+  "data": {
+    "paymentLinkId": "plk_7Y2N",
+    "accountId": "acc_9QW2ZK7M",
+    "amount": {
+      "value": "3200.00",
+      "currency": "MAD"
+    },
+    "method": "CARD",
+    "transactionId": "trx_51A9",
+    "reference": "FAC-2026-118"
+  }
+}

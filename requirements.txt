@@ -1,0 +1,15 @@
+# One virtualenv for backend, mocks and ML (keeps Windows setup to one command).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlmodel>=0.0.22
+pydantic>=2.7
+pydantic-settings>=2.3
+httpx>=0.27
+python-multipart>=0.0.9
+python-dotenv>=1.0
+qrcode[pil]>=7.4
+pandas>=2.2
+scikit-learn>=1.5
+joblib>=1.4
+matplotlib>=3.8
+pytest>=8.2
