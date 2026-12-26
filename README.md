@@ -2,7 +2,7 @@
 
 **At the pharmacy, an insured patient pays only their own share. CIH Bank pays the pharmacy the rest
 immediately, as an advance on the patient's expected AMO refund. When the refund lands in the patient's
-CIH wallet, it repays the advance automatically.** CIH is the lender; InsureTK is the technology layer
+CIH wallet it repays the advance automatically.** CIH is the lender; InsureTK is the technology layer
 and never lends or holds funds.
 
 CIH Bank University Hackathon Tour 2026 · Al Akhawayn University (Ifrane) · Track: Health & Social Vulnerability.
